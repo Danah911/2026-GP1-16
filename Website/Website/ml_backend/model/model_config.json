@@ -1,0 +1,157 @@
+{
+  "architecture": {
+    "hidden_size": 32,
+    "ode_step_years": 0.08333333333333333,
+    "max_substeps": 12,
+    "logvar_min": -6.0,
+    "logvar_max": 4.0
+  },
+  "channel_order": [
+    "cdrsb",
+    "mmse",
+    "adas13",
+    "faq"
+  ],
+  "static_order": [
+    "baseline_age",
+    "female",
+    "education",
+    "apoe4_count"
+  ],
+  "normalization": {
+    "channels": {
+      "cdrsb": {
+        "mean": 1.984622144112478,
+        "std": 2.852746785912908,
+        "n_train": 9104
+      },
+      "mmse": {
+        "mean": 26.86320385088996,
+        "std": 3.8291457275448635,
+        "n_train": 8933
+      },
+      "adas13": {
+        "mean": 16.479020547945204,
+        "std": 11.29981559026553,
+        "n_train": 8760
+      },
+      "faq": {
+        "mean": 4.999889758571271,
+        "std": 7.738355891308066,
+        "n_train": 9071
+      }
+    },
+    "static": {
+      "baseline_age": {
+        "mean": 71.8498040697765,
+        "std": 7.676858862161502,
+        "n_train": 2157
+      },
+      "education": {
+        "mean": 16.03894297635605,
+        "std": 2.7523942281244067,
+        "n_train": 2157
+      }
+    }
+  },
+  "calibration": {
+    "coverage": 0.9,
+    "z": 1.6448536269514722,
+    "sigma_scale_by_horizon_months": {
+      "6": 0.9832044629744974,
+      "12": 0.8732653835043519,
+      "24": 0.9249256285724019
+    },
+    "valid_range": {
+      "cdrsb": [
+        0,
+        18
+      ],
+      "mmse": [
+        0,
+        30
+      ],
+      "adas13": [
+        0,
+        85
+      ],
+      "faq": [
+        0,
+        30
+      ]
+    }
+  },
+  "training": {
+    "config": {
+      "INPUT_PATH": "/content/Dataset for Model.rar",
+      "OUTPUT_DIR": "/content/REPLICA_Output",
+      "AS_OF_DATE": "2026-10-14",
+      "SEED": 42,
+      "CHANNELS": [
+        "cdrsb",
+        "mmse",
+        "adas13",
+        "faq"
+      ],
+      "STATIC": [
+        "baseline_age",
+        "female",
+        "education",
+        "apoe4_count"
+      ],
+      "MIN_VISITS": 2,
+      "MAX_GAP_DAYS": 90,
+      "JUMP_UP": 4.0,
+      "JUMP_DAYS": 183,
+      "JUMP_DOWN": 3.0,
+      "SPLIT_RATIOS": {
+        "train": 0.7,
+        "val": 0.1,
+        "calib": 0.1,
+        "test": 0.1
+      },
+      "VISIT_BINS": [
+        2,
+        3,
+        5,
+        8
+      ],
+      "HORIZONS": {
+        "6": 2,
+        "12": 3,
+        "24": 4
+      },
+      "EVAL_DX": "MCI",
+      "MIN_CDR_OBS_EVAL": 2,
+      "HIDDEN_SIZE": 32,
+      "ODE_STEP_YEARS": 0.08333333333333333,
+      "MAX_SUBSTEPS": 12,
+      "LOGVAR_MIN": -6.0,
+      "LOGVAR_MAX": 4.0,
+      "BATCH_SIZE": 64,
+      "LEARNING_RATE": 0.001,
+      "WEIGHT_DECAY": 1e-05,
+      "GRAD_CLIP": 5.0,
+      "MAX_EPOCHS": 100,
+      "PATIENCE": 10,
+      "COVERAGE": 0.9,
+      "RELIABILITY_LEVELS": [
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        0.95
+      ]
+    },
+    "best_epoch": 59,
+    "best_val_nll": 0.36032552202546453,
+    "epochs_run": 69
+  },
+  "library_versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cpu",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3"
+  }
+}

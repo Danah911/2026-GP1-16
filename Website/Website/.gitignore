@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.venv/
+.venv312/
+venv/
+__pycache__/
+*.pyc
+.local/
+*.log
+*.dump
+*.backup
+database-design/seed/replica_clinic_roster.sql
+database-design/seed/archive/synthetic_roster.sql

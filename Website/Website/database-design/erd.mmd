@@ -1,0 +1,254 @@
+%% REPLICA — PostgreSQL schema, revision 5 (applied on the development branch)
+%% roster_policy is a standalone single-row table (no foreign keys); access control is in 0004.
+%% identity_migration_log (0005) is a standalone append-only table (no foreign keys; row_id/public_id are plain values).
+%% The same schema is applied to two databases: neondb (clinical) and replica_clinic (the REPLICA Clinic roster, fictional research data; see data-provenance.md).
+%% 19 tables + 1 view (released_forecasts, not drawn).
+%% Core: doctors, sessions, patients, visits, follow_up_flags, reports, audit_events (0001/0002)
+%% Forecasting: model_versions … predictions (0003), built on ReplicaForecaster's interface.
+erDiagram
+    doctors ||--o{ sessions                 : "signs in with"
+    doctors ||--o{ patients                 : "owns"
+    doctors ||--o{ visits                   : "records"
+    doctors ||--o{ follow_up_flags          : "flags / resolves"
+    doctors ||--o{ reports                  : "creates"
+    doctors ||--o{ audit_events             : "performs"
+    doctors ||--o{ prediction_runs          : "requests"
+    patients ||--o{ visits                  : "has observed"
+    patients ||--o{ patient_revisions       : "edit history"
+    doctors  ||--o{ patient_revisions       : "edits"
+    visits   ||--o{ visit_revisions         : "correction history"
+    doctors  ||--o{ visit_revisions         : "corrects"
+    patients ||--o{ follow_up_flags         : "is marked by"
+    patients ||--o{ reports                 : "is summarised in"
+    patients ||--o{ prediction_runs         : "is forecast by"
+    model_versions ||--|{ model_features             : "declares inputs"
+    model_versions ||--|{ model_horizon_calibrations : "calibrates"
+    model_versions ||--o{ prediction_runs            : "produces"
+    prediction_runs ||--|{ prediction_input_visits   : "uses visits"
+    visits          ||--o{ prediction_input_visits   : "feeds"
+    prediction_input_visits ||--|{ prediction_input_values : "values + masks"
+    prediction_runs ||--|{ prediction_static_inputs  : "uses covariates"
+    prediction_runs ||--o{ predictions               : "returns"
+
+    doctors {
+        bigint id PK
+        text account_type "clinical | synthetic (internal roster flag)"
+        text display_name
+        text email UK "lower-case; replica_clinic = @replica.com"
+        text password_hash "NULL until activated; not readable by app"
+        boolean password_change_required "temporary password"
+        timestamptz password_expires_at "72 h after admin set"
+        timestamptz password_changed_at
+        text clinic
+        text specialty
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    sessions {
+        text token_hash PK "sha256 hex"
+        bigint doctor_id FK
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz revoked_at "purged 30 days after end"
+    }
+    patients {
+        bigint id PK
+        uuid public_id UK
+        bigint doctor_id FK "UK with reference; immutable"
+        text reference "immutable; REP-0001 form only in replica_clinic"
+        text recorded_condition
+        date date_of_birth
+        text gender
+        smallint education_years "model static"
+        smallint apoe4_allele_count "model static, 0-2"
+        text contact_phone
+        date baseline_date
+        text trajectory_classification
+        text clinical_history
+        text medications
+        text allergies
+        text care_plan
+        text change_note "write-only; NULL at rest"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    visits {
+        bigint id PK
+        uuid public_id UK
+        bigint patient_id FK "UK with visit_date"
+        date visit_date
+        text visit_code
+        numeric cdr_memory
+        numeric cdr_orientation
+        numeric cdr_judgment
+        numeric cdr_community
+        numeric cdr_home
+        numeric cdr_personal_care "no 0.5"
+        numeric cdr_sb "= box sum"
+        smallint mmse
+        numeric adas_cog13
+        smallint faq
+        smallint npi_total
+        text clinician_notes
+        text correction_reason "write-only; NULL at rest"
+        bigint created_by_doctor_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    patient_revisions {
+        bigint id PK
+        bigint patient_id FK "UK with revision_number"
+        integer revision_number
+        bigint changed_by_doctor_id FK
+        timestamptz changed_at
+        text_array changed_fields
+        text change_note
+        text previous_recorded_condition "… all editable fields"
+        text previous_medications
+        text previous_care_plan
+        timestamptz previous_updated_at
+    }
+    visit_revisions {
+        bigint id PK
+        bigint visit_id FK "UK with revision_number"
+        integer revision_number
+        bigint corrected_by_doctor_id FK
+        timestamptz corrected_at
+        text correction_reason
+        text_array changed_fields
+        date previous_visit_date
+        text previous_visit_code
+        numeric previous_cdr_memory "… all six boxes"
+        numeric previous_cdr_sb
+        smallint previous_mmse
+        numeric previous_adas_cog13
+        smallint previous_faq
+        smallint previous_npi_total
+        text previous_clinician_notes
+        timestamptz previous_updated_at
+    }
+    follow_up_flags {
+        bigint id PK
+        uuid public_id UK
+        bigint patient_id FK "one open per patient"
+        text reason
+        bigint flagged_by_doctor_id FK
+        timestamptz flagged_at
+        timestamptz updated_at
+        timestamptz resolved_at
+        bigint resolved_by_doctor_id FK
+    }
+    reports {
+        bigint id PK
+        uuid public_id UK
+        bigint patient_id FK
+        bigint created_by_doctor_id FK
+        text title
+        text content "immutable snapshot"
+        text delivery_status "draft | sent"
+        timestamptz delivery_confirmed_at
+        timestamptz created_at
+    }
+    roster_policy {
+        boolean singleton PK "always true"
+        smallint expected_doctors "5"
+        smallint patients_per_doctor "10"
+        text description
+        timestamptz established_at
+    }
+    audit_events {
+        bigint id PK
+        bigint doctor_id FK
+        text action
+        text request_path
+        timestamptz created_at
+    }
+    identity_migration_log {
+        bigint id PK
+        text migration
+        text table_name "doctors | patients | visits | reports"
+        bigint row_id "indexed with table_name"
+        uuid public_id
+        text column_name
+        text old_value "differs from new_value"
+        text new_value
+        timestamptz migrated_at "append-only"
+    }
+    model_versions {
+        bigint id PK
+        text model_name "UK with version_label"
+        text version_label
+        text architecture "GRU-ODE-Bayes"
+        text framework
+        text framework_version
+        jsonb hyperparameters
+        numeric interval_coverage "0.900"
+        numeric interval_z "1.6449"
+        text weights_sha256 "UK with config_sha256"
+        text config_sha256
+        text artifact_location
+        text training_data_summary
+        text validated_population
+        text validation_status "unverified | verified | retired"
+        timestamptz validated_at
+        text validation_summary
+        timestamptz registered_at
+    }
+    model_features {
+        bigint model_version_id PK, FK
+        text feature_code PK "cdrsb mmse adas13 faq | baseline_age female education apoe4_count"
+        text feature_role "time_varying | static"
+        smallint input_position "UK per role"
+        text source_mapping
+        numeric normalization_mean
+        numeric normalization_std
+        numeric valid_min
+        numeric valid_max
+        boolean is_forecast_target "cdrsb only"
+    }
+    model_horizon_calibrations {
+        bigint model_version_id PK, FK
+        smallint horizon_months PK "6 | 12 | 24"
+        numeric sigma_scale
+    }
+    prediction_runs {
+        bigint id PK
+        uuid public_id UK
+        bigint patient_id FK
+        bigint model_version_id FK
+        bigint requested_by_doctor_id FK
+        text status "pending | succeeded | failed"
+        text request_sha256 "idempotency"
+        timestamptz requested_at
+        timestamptz completed_at
+        text error_message
+    }
+    prediction_input_visits {
+        bigint prediction_run_id PK, FK
+        smallint sequence_index PK "0 = first"
+        bigint visit_id FK
+        date visit_date "snapshot"
+        numeric t_years "years since first input visit"
+    }
+    prediction_input_values {
+        bigint prediction_run_id PK, FK
+        smallint sequence_index PK, FK
+        text feature_code PK
+        numeric raw_value "NULL = mask 0"
+        boolean is_observed "generated"
+    }
+    prediction_static_inputs {
+        bigint prediction_run_id PK, FK
+        text feature_code PK
+        numeric raw_value "NULL = mask 0"
+        boolean is_observed "generated"
+    }
+    predictions {
+        bigint prediction_run_id PK, FK
+        text target_feature PK "cdrsb"
+        smallint horizon_months PK "6 | 12 | 24"
+        numeric predicted_mean "unclipped"
+        numeric predicted_sigma "calibrated"
+        numeric interval_lower "90%, clipped 0-18"
+        numeric interval_upper
+    }

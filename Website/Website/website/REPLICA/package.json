@@ -1,0 +1,20 @@
+{
+  "name": "replica-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test smoke.test.mjs clinic.test.mjs final.test.mjs progression.test.mjs forecast.test.mjs admin/admin.test.mjs",
+    "admin": "node --env-file-if-exists=.env admin/replica-admin.mjs",
+    "test:integration": "node --test integration.test.mjs forecast.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16"
+  }
+}

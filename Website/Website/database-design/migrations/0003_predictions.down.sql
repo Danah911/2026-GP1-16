@@ -1,0 +1,20 @@
+-- REPLICA · Rollback 0003 (revision 2) · PROPOSED — NOT APPLIED. Destroys forecast data.
+BEGIN;
+DROP VIEW     IF EXISTS released_forecasts;
+DROP TABLE    IF EXISTS predictions;
+DROP TABLE    IF EXISTS prediction_static_inputs;
+DROP TABLE    IF EXISTS prediction_input_values;
+DROP TABLE    IF EXISTS prediction_input_visits;
+DROP TABLE    IF EXISTS prediction_runs;
+DROP TABLE    IF EXISTS model_horizon_calibrations;
+DROP TABLE    IF EXISTS model_features;
+DROP TABLE    IF EXISTS model_versions;
+DROP FUNCTION IF EXISTS prediction_runs_check_complete();
+DROP FUNCTION IF EXISTS predictions_validate();
+DROP FUNCTION IF EXISTS prediction_feature_value_validate();
+DROP FUNCTION IF EXISTS prediction_input_visits_validate();
+DROP FUNCTION IF EXISTS assert_run_pending(bigint);
+DROP FUNCTION IF EXISTS prediction_runs_validate();
+DROP FUNCTION IF EXISTS model_versions_guard();
+DROP FUNCTION IF EXISTS model_interface_guard();
+COMMIT;

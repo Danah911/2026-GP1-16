@@ -1,0 +1,80 @@
+REPLICA - complete local source package
+
+COPY INTO GITHUB
+Extract the ZIP. Merge its Website folder into your repository's Website folder.
+Do not create Website/Website. Keep the layout below intact:
+
+Website/
+  website/REPLICA/     Node.js website, browser assets, tests and admin tools
+  ml_backend/          Python prediction service, model weights and configuration
+  database-design/     Database migrations, documentation and fixture generators
+  start-replica.bat    Local Windows launcher
+  .gitignore          Excludes private settings and installed dependencies
+
+This layout preserves the relative database paths used by the tests.
+The trained .pt model and model_config.json ARE included: predictions need both.
+No patient export, database backup, live .env, installed dependencies or prebuilt
+SQL roster data is included. Test source code uses fictional fixtures.
+
+RUN WITH YOUR EXISTING DATABASE (Windows PowerShell)
+1. Install Node.js 24 or newer and Python 3.12 with the Windows Python launcher.
+   Internet access is required to install the dependencies below.
+2. Open PowerShell in this Website folder and run:
+
+   cd website\REPLICA
+   npm.cmd ci
+
+3. Privately copy your EXISTING working .env into website/REPLICA/.env.
+   Alternatively copy .env.example to .env and fill in DATABASE_URL locally.
+   Use the configured replica_app_login account, not the database owner.
+   The database must already have the application schema and an activated doctor.
+   Never upload the completed .env to GitHub or send it in chat.
+   Do NOT rerun migrations or seed scripts against an existing working database.
+
+4. Return to the Website folder, then install the prediction service:
+
+   cd ..\..
+   cd ml_backend
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   cd ..
+
+5. Double-click start-replica.bat. It starts two service windows and uses
+   http://127.0.0.1:8792 for the website and port 8000 for the model service.
+   The launcher intentionally overrides PORT, BIND_HOST, MODEL_API_URL and
+   NODE_ENV for local use. Wait for successful startup in both windows.
+6. Open http://127.0.0.1:8792 and use your existing activated doctor account.
+   Stop both services with Ctrl+C. Do not launch a second copy on those ports.
+
+NO EXISTING DATABASE?
+Source files cannot supply your private database connection or doctor password.
+Follow database-design/README.md, operations.md and phase-d-runbook.md to
+provision a separate empty database, apply the numbered migrations in order,
+create the restricted application login, and activate doctor accounts.
+For a fictional demonstration roster, generate the SQL locally with:
+
+   py -3.12 -I database-design/seed/generate_replica_clinic_roster.py
+
+This only writes a local SQL file; it does NOT connect to a database.
+Provision that roster only as described in the database documentation, against
+the intended empty demonstration database. Generated roster SQL is gitignored.
+
+RUN THE WEBSITE TESTS
+From the Website folder, generate the fictional fixture file locally:
+
+   py -3.12 -I database-design/seed/generate_replica_clinic_roster.py
+   cd website\REPLICA
+   npm.cmd test
+   npm.cmd run test:integration
+
+These tests use temporary local PGlite databases and fictional fixtures.
+They do not establish that your private Neon database or Python API is working.
+
+DOCUMENTATION NOTE
+The bundled application README/PRODUCT/START-HERE files contain some older
+statements about forecasting and port 8791. Use this guide for package setup:
+forecast-client.mjs calls the supplied Python service, and this launcher uses 8792.
+Caregiver access remains the application's existing Coming Soon placeholder.
+
+VERIFICATION
+See PACKAGE-CHECKS.txt for checks performed on this delivery and their limits.
